@@ -26,6 +26,8 @@
 
 #include <typeinfo>
 
+#include <signal.h>
+
 #define INF 0
 #define DBG 1
 #define ERR 2
@@ -344,13 +346,13 @@ public:
     {
         // ssize recv (_sockfd, buf, size_t len, int flag);
         ssize_t ret = recv(_sockfd, buf, len, flag);
-        if(ret <= 0)
+        if(ret < 0)
         {
             if(errno == EAGAIN || errno == EINTR)
             {
                 return 0;
             }
-            ERR_LOG("SOCKET RECV FAILED");
+            ERR_LOG("SOCKET RECV FAILED: %s", strerror(errno));
             return -1;
         }
 
@@ -401,13 +403,15 @@ public:
         //1. 创建套接字， 2.绑定地址， 3.开始监听 4.设置非阻塞， 5.启动地址重用
         if(!Create()) return false;
         if(flag)NonBlock();
-        
+
+        ReuserAddress();
+
         if(!Bind(ip, port)) return false;   
     
         if(!Listen()) return false;
 
         
-        ReuserAddress();
+        
         return true;
     }
     //创建一个客户端连接
@@ -453,7 +457,8 @@ class Channel
 {
 using EventCallBack = std::function<void()>;
 public:
-    Channel(EventLoop *loop , int fd): _fd(fd), _loop(loop) 
+    Channel(EventLoop *loop , int fd): _fd(fd), _loop(loop)
+    ,_events(0), _revents(0)
     {} // 会有少量修改  因为最后要放到 eventloop 里面去关联
 
     int Fd() { return _fd ;}
@@ -478,7 +483,7 @@ public:
 
     void EnableWrite()
     {
-        _events |= EPOLLIN;
+        _events |= EPOLLOUT;
         Update();
     }
 
@@ -588,7 +593,7 @@ private:
         int ret = epoll_ctl(_epfd, op, fd, &ev);
         if(ret < 0)
         {
-            ERR_LOG("EPOLL_CTEATE FAILED");
+            ERR_LOG("EPOLL_CTL FAILED");
             return;
         }    
     
@@ -632,7 +637,7 @@ public:
     void RemoveEvent(Channel* channel)
     {
         // 移除 EPOLL
-        if(HasChannel(channel)) return;
+        if(!HasChannel(channel)) return;
 
 
         Update(channel, EPOLL_CTL_DEL);
@@ -1298,10 +1303,10 @@ private:
 
         _out_buffer.MoveReadOffset(ret); //  千万不要忘了 读往后偏移
     
-        if(_out_buffer.ReadAbleSize() == 0)
+        if(_out_buffer.ReadAbleSize() == 0 )
         {
             _channel.DisableWrite();
-            if(_status == DISCONECTED)
+            if(_status == DISCONNECTING)
             {
                 return ReleaseInLoop();
             }
@@ -1373,6 +1378,10 @@ private:
 
     void ReleaseInLoop()
     {
+
+        if (_status == DISCONECTED)
+            return;
+
         // 修改链接状态  
         _status = DISCONECTED;
         // 移除事件监控
@@ -1776,7 +1785,7 @@ public:
     ,_acceptor(&_baseloop, port)
     ,_pool(&_baseloop)
     {
-        _acceptor.SetAcceptCallBack(std::bind(&TcpServer::NewConnection, std::placeholders::_1));
+        _acceptor.SetAcceptCallBack(std::bind(&TcpServer::NewConnection, this , std::placeholders::_1));
         _acceptor.Listen();
     }
 
@@ -1821,6 +1830,12 @@ public:
         _event_callback = cb;
     }
 
+
+    void EnableInactiveRelease(uint32_t timeout)
+    {
+        _timeout = timeout;
+        _enableInactiveRelease = true;
+    }
 
     
 
@@ -1895,3 +1910,14 @@ private:
     // 启动定时任务  RunAfter
     // 用于添加一个定时任务
 };
+
+class NetWork
+{
+public:
+    NetWork()
+    {
+        signal(SIGPIPE, SIG_IGN);
+    }
+};
+
+static NetWork nw;
