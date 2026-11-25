@@ -5,6 +5,8 @@
 #include <functional>
 #include <vector>
 #include <unordered_map>
+#include <sys/timerfd.h>
+
 
 using TaskFunc = std::function<void()>;
 using ReleaseFunc = std::function<void()>;
@@ -52,14 +54,10 @@ class TimerWheel
 {
     using WeakTask = std::weak_ptr<TimerTask>;    // 二次添加同一个定时器对象 找到他们共同的计数器 ?
     using PtrTask = std::shared_ptr<TimerTask>;   // 时间轮里面的对象是智能指针
-public:
-    
-    // 构造
-    TimerWheel() :_capacity(60), _tick(0), _wheel(_capacity) 
-    {}
 
+private:
     // 添加定时任务  添加进来的是一个可调用对象, 但是我们要进行封装成一个 timertask 对象
-    void TimerAdd(uint64_t id, uint32_t delay, const TaskFunc &cb)
+    void TimerAddInLoop(uint64_t id, uint32_t delay, const TaskFunc &cb)
     {
         PtrTask pt(new TimerTask(id, delay, cb));// 新建智能指针对象
         //std::cout << "----\n"; 
@@ -70,10 +68,14 @@ public:
         //std::cout << "----\n"; 
         // 这里也要 添加 _wheel  tick + delay 的位置
         _wheel[(_tick + delay) % _capacity].push_back(pt);
+    
+        // 添加定时任务 在任何一个线程都有可能  但是 定时器和 EventLoop绑定, 所以 必须在Eventloop 里面执行 是绑定的
+        // 所以
     }
 
+
     // 定时任务刷新
-    void TimerRefresh(uint64_t id)
+    void TimerRefreshInLoop(uint64_t id)
     {
         auto it = _timer.find(id); // 先找找这个定时任务有没有 找着了再刷新
         if(it == _timer.end()) 
@@ -89,6 +91,96 @@ public:
         // 重新添加到轮子里面 放到哪里呢? 超时时间 接口获取
         // 添加到 tick + delay 的位置  但是注意是环形的
     }
+
+
+
+    public:
+    
+    // 构造
+    TimerWheel(EventLoop *loop) :_capacity(60)
+    , _tick(0)
+    , _wheel(_capacity)
+    ,_timerFd(CreateTimerFd())
+    ,_loop(loop)
+    ,_timerChannel(new Channel(loop, _timerFd))
+    {
+        SetTimerFd();
+        
+        // 设置回调
+        _timerChannel.SetReadCallBack(std::bind(&TimerWheel::OnTime, this));
+        _timerChannel.EnableRead();
+    }
+
+
+
+    // 创建 TimeFd
+    int CreateTimerFd()
+    {
+        int rfd = timerfd_create(CLOCK_MOTONIC, 0);
+        if(rfd < 0)
+        {
+            ERR_LOG("CREATE TIMERFD FAILED");
+            abort();
+        }
+
+        // 初始化
+        return rfd;
+    }
+
+    void SetTimerFd()
+    {
+        struct itimerspec itime;
+        struct timespec time;
+        time.tv_sec = (time_t) 1;
+        time.tv_sec = 0;
+
+        itime.it_interval = time;
+        itime.it_itvalue = time;
+        
+ 
+        int ret = timer_setime(_timerFd, 0, &itime, nullptr);
+        if(ret < 0)
+        {
+            ERR_LOG("SET TIMERFD FAILED");
+            abort();
+        }   
+    }
+
+    // void OnTime()  读取  然后执行任务  这是 ReadCallBack 做的事情
+    void OnTime()
+    {
+        ReadTimmerFd();
+        RunTimerTask();
+    } 
+
+    void ReadTimmerFd()
+    {
+        uint64_t rd = 0;
+        int ret = read(_timerFd, & rd, sizeof rd);
+        if(ret < 0)
+        {
+            ERR_LOG("READ TIMERFD FAILED");
+            abort();
+        }
+
+    }
+
+
+    
+    // TimrAdd
+    // 多线程操作定时器 _tasks 本身也是有线程安全问题  我们这里也还是把定时器操作放给一个线程
+    // 同样的 刷新也是
+
+    void TimerAdd(uint64_t id, uint32_t delay, const TaskFunc &cb)
+    {
+        _loop->RunInLoop(std::bind(&TimerWheel::TimerAddInLoop, this, id, delay, cb));
+    }
+
+    void TimerRefresh(uint64_t id)
+    {
+        _loop->RunInLoop(std::bind(&TimerWheel::TimerRefreshInLoop, this, id));
+    }
+    
     // 秒针总要滴答滴答走吧 执行任务了
     void RunTimerTask() // 应该每秒执行一次 相当于 秒针走了一次
     {
@@ -115,6 +207,19 @@ public:
         pt->Cannel();
     }
 
+    // 有线程安全的问题
+    bool HasTimer(uint64_t id)
+    {
+        auto it = _timer.find(id); // 先找找这个定时任务有没有 找着了再刷新
+        if(it == _timer.end()) 
+        {
+            std::cerr << "fresh not find" << std::endl;
+            return false;
+        }
+
+        return true;
+    }
+
 private:
     void RemoveTimer(uint64_t id) // 删除   而且不能直接传进去  这时候就用到 bind
     {
@@ -136,6 +241,10 @@ private:
     std::unordered_map<uint64_t, WeakTask> _timer;//哈希表  定时器 id , 和 weak, 注意这个 weak 也需要在hash 里面去掉
     std::vector<std::vector<PtrTask>> _wheel;  //二维数组
     // ************析构顺序    构造顺序**********
+
+    int _timerFd;
+    EventLoop *_loop;
+    std::unique_ptr<Channel> _timerChannel;
 };
 
 //测试部分
