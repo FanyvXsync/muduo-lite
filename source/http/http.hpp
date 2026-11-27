@@ -392,3 +392,212 @@ public:
         return array->size();
     }
 };
+
+
+// HttpRequest 模块
+// 存储 Http 请求信息要素 提供简单功能性接口
+// 请求行： 请求方法  url 协议版本
+// url: 资源路径, 查询字符串
+// GET /search?word=c++&en=utf8 HTTP/1.1
+// 请求头部
+// 空行
+// 正文
+
+// 功能性接口:
+// 1. 将成员变量设置为公有成员 便于直接访问
+// 2. 提供查询字符串以及头部字段 的 单个查询和 获取, 插入功能  因为中间是键值对的形式
+// 3. 获取正文长度  这个东西也很重要 因为我们要明确知道 请求多少行
+// 4. 判断长连接和短连接  Connection 字段
+// 这些也就够了  但是我还要再添加 信息 std::smatch
+// 正则表达式  regex  来进行解析 HTTP 请求头字符串
+// smatch 保存所提取的所有数据 比如 /serach/1234? 我想要这个数字
+
+class HttpRequest
+{
+public:
+    // 查询和插入 头部字段
+    void SetHeader(std::string &key, std:string &val)
+    {
+        _headers.insert(std::make_pair(key, val));
+    }
+
+    bool HasHeader(std::string& key)
+    {
+        auto it = _headers.find(key);
+        if(it != _headers.end())
+            return fasle;
+
+        return true;
+    }
+
+    std::string GetHeader(std::string &key)
+    {
+        auto it = _headers.find(key);
+        if(it != _headers.end())
+            return "";
+
+        return it->second;
+    }
+
+    void SetParam(std::string &key, std:string &val)
+    {
+        _params.insert(std::make_pair(key, val));
+    }
+
+    bool HasParam(std::string& key)
+    {
+        auto it = _params.find(key);
+        if(it != _params.end())
+            return fasle;
+
+        return true;
+    }
+
+    std::string GetParam(std::string &key)
+    {
+        auto it = _params.find(key);
+        if(it != _params.end())
+            return "";
+
+        return it->second;
+    }
+
+    size_t ContentLenth()
+    {
+        bool ret = HasHeader("Content-Length");
+        if(ret == false)
+        {
+            return 0;
+        }
+
+        std::string clen = GetHeader("Content-Length");
+        return std::stol(clen);
+    }
+
+    bool Close()  // 长短链接
+    {
+        // 没有 Connection  , || close  短链接
+        // 否则都是长链接
+
+        if(HasHeader("Connection") == true && GetHeader("Connection") == "keep-alive")
+            return true;
+        
+        return false;
+    }
+
+    // 再加一个接口  Reset  放在上下文里面 不重置的话, 可能会对下一次处理有影响
+    void Reset()
+    {
+        _method.clear();
+        _path.clear();
+        _version.clear();
+        _body.clear();
+
+        std::smatch _matches;
+        _matches.swap(matches);
+
+        _headers.clear();
+        _params.clear();
+    }
+public:
+    std::string _method;
+    std::string _path;
+    std::string _version;
+    std::string _body;
+    std::smatch _matches; // 资源路径正则提取的数据
+    std::unordered_map<std::string, std::string> _headers;
+    std::unordered_map<std::string, std::string> _params; // 查询字符串
+};
+
+// HttpResponse
+// 存储 Http 响应信息要素
+// 1.状态码 2. 版本 3. 描述信息
+// 其实只需 1. 状态码
+// 2. 头部字段
+// 3. 响应正文
+// 4. 重定向信息!!!  是否进行了重定向标志, 重定向路径
+
+// 功能性接口:
+// 1. 为了便于成员的新增 查询 获取 公有成员设置
+// 2. 头部字段新增 查询 获取
+// 3. 正文的设置
+// 4. 重定向设置
+// 5. 长短链接判断
+
+class HttpResponse
+{
+public:
+    // 构造函数  这个还是要有构造函数的
+    HttpResponse():
+    ,_isRedirect(false)
+    ,_statu(200)
+    {}
+
+    HttpResponse(int status):
+    ,_isRedirect(false)
+    ,_statu(status)
+    {}
+
+    void ReSet()
+    {
+        _statu = 200;
+        _body.clear();
+        _headers.clear();
+
+        _isRedirect = false;
+        _redirectUrl.clear();
+    }
+
+    void SetHeader(std::string &key, std::string &val)
+    {
+        _headers.insert(std::make_pair(key, val));
+    }
+    std::string GetHeader(std::string &key)
+    {
+        auto it = _headers.find(key);
+        if(it != _headers.end())
+            return "";
+
+        return it->second;
+    }
+    void HasHeader(std::string &key)
+    {
+        auto it = _headers.find(key);
+        if(it != _headers.end())
+            return fasle;
+
+        return true;
+    }
+
+    void SetContent(std::string &body, std::string &type)
+    {
+        _body = body;
+        // content type
+        SetHeader("Content-Type", type);
+    }
+
+    void SetRedirect(std::string &url, int statu = 302)
+    {
+        _statu = statu;
+        _isRedirect = true;
+        _redirectUrl = url;
+
+        // 并没有头部字段的设置  后面组织的时候再设置上
+    }
+
+    bool Close()
+    {
+        
+        if(HasHeader("Connection") == true && GetHeader("Connection") == "keep-alive")
+            return true;
+        
+        return false;
+    }
+
+public:
+    int _statu;
+    std::unordered_map<std::string, std::string> _headers;
+    std::string _body;
+    bool _isRedirect;
+    std::string _redirectUrl;
+};
