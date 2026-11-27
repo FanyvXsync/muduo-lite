@@ -1,0 +1,336 @@
+class Util
+{
+public:
+    // 读文件  
+    static void bool ReadFile(const std::string &filename, std::string* buffer)
+    {
+        // 我们这里就读文件的所有内容  放到一个 string 或者 Buffer 里面
+    
+        std::ifstream ifs(filename, std::ios::binary) // 文件名  打开方式 二进制打开
+        if(ifs.is_open() == false)
+        {
+            // LOG
+            printf("OPEN %s FILE FAILED!", filename.c_str());
+            return false;
+        }
+
+        // 打开成功 就读取出来   我们要知道 文件的大小 ifs read
+        // 先把 偏移 移动到 文件末尾 拿到大小
+        // seekg ifs.end()
+        size_t fsize = 0;
+        ifs.seekg(0, ifs.end());
+        fsize = ifs.tellg();  
+        ifs.seekg(0, ifs.beg());
+        buffer->resize(size);
+        // 如果用一个 string 转移 其实是有点大的  两个都要占空间 对内存消耗比较大的 转移消耗就是比较大的
+
+        ifs.read(&*(buffer[0]), fsize);
+        if(ifs.good() == false)
+        {
+            printf("READ %s FILE FAILED!", filename.c_str());
+            return false;
+        }
+
+        ifs.close();  //记得关闭
+        return true;
+    }
+    // 写文件
+    static void bool WriteFile(const std::string &filename,  const std::string &buf)
+    {
+        ofstream ofs(filename.c_str, std::ios::binary | std::ios::trunc);
+        if(ofs.is_open() == false)
+        {
+            printf("OPEN %s FILE FAILED!", filename.c_str());
+            return false;
+        }
+
+        ofs.write(buf.c_str(), buf.size());
+        if(ofs.good() == false) 
+        {
+            printf("WRITE %s FILE FAILED!", filename.c_str());
+            return false;
+        }
+        ofs.close();
+        return true;
+    }
+    // url 编码
+    static std::string UrlEncode(const std::string& url, bool convertSpaceToPlus)
+    {
+        // 编码 URL 中资源路径 与 查询字符串中特殊字符 与 HTTP 请求中特殊字符产生歧义
+        // 编码格式:  将特殊字符 的 Ascii 值, 转化为两个 16 进制字符 前缀 %,  c++ c%2B%2B
+        // 有几个绝对不编码的特殊字符(无特殊含义): . - _ ~ 字符和数字 RFC3986 中规定的
+        // RFC3986 规定 编码格式 是 %HH
+        // W3C 文档规定, 查询字符串里面的 空格, 需要被转化为 + , 解码就是 + 转 " "
+        std::string res;
+        for(unsigned char& c : url)
+        {
+            if(c == '.' || c=='_' || c == '-' || c == '~' || isalnum(c))
+            {
+                res += c;
+                continue;
+            }
+            // 正常转换  数字或者字母字符不需要转换  否则要编码了
+            // isalpha   isdigit   isalnum  是否是 字母(含大写) 和 数字
+
+            if(c == ' ' && convertSpaceToPlus)
+            {
+                res += '+';
+                continue;
+            }
+            // 剩下的都要编码的   根据编码规则来即可  \0 也算一个
+            char tmp[4];
+            snprintf(tmp, 4 ,"%%%02X", c);  // %x 2b   %X 2B    snprintf 格式化字符串 放到一个空间里面 fprintf 
+            res += tmp;
+        }
+        
+        return res;
+    }
+
+    // url 解码
+    static std::string UrlDecode(const std::string& url, bool convertSpaceToPlus)
+    {
+        // 遇到 %. 则将紧随其后的 2 个字符 转化为柱子, 第一个数字 左移 4 位, 然后 加上 第二个数字 
+        
+        std::string res;
+        for(int i = 0; i < url.size(); i++)
+        {
+            if(url[i] == '+' && convertSpaceToPlus)
+            {
+                res += " ";
+                continue;
+            }
+
+            if(url[i] == '%' && i + 2 < url.size())
+            {
+                string tmp;
+                tmp = tmp + url[i + 1] + url[i + 2];
+                i += 2;
+                char v = std::stoi(tmp, nullptr, 16);
+                ret += v;
+                
+                continue; 
+            }
+
+            res += url[i];
+        }
+
+        return res;
+    }
+    // 响应状态码 描述信息
+    static std::string StatuDesc(int statu)
+    {
+        std::unordered_map<int, std::string> _statuMsg({
+            {100,  "Continue"},
+            {101,  "Switching Protocol"},
+            {102,  "Processing"},
+            {103,  "Early Hints"},
+            {200,  "OK"},
+            {201,  "Created"},
+            {202,  "Accepted"},
+            {203,  "Non-Authoritative Information"},
+            {204,  "No Content"},
+            {205,  "Reset Content"},
+            {206,  "Partial Content"},
+            {207,  "Multi-Status"},
+            {208,  "Already Reported"},
+            {226,  "IM Used"},
+            {300,  "Multiple Choice"},
+            {301,  "Moved Permanently"},
+            {302,  "Found"},
+            {303,  "See Other"},
+            {304,  "Not Modified"},
+            {305,  "Use Proxy"},
+            {306,  "unused"},
+            {307,  "Temporary Redirect"},
+            {308,  "Permanent Redirect"},
+            {400,  "Bad Request"},
+            {401,  "Unauthorized"},
+            {402,  "Payment Required"},
+            {403,  "Forbidden"},
+            {404,  "Not Found"},
+            {405,  "Method Not Allowed"},
+            {406,  "Not Acceptable"},
+            {407,  "Proxy Authentication Required"},
+            {408,  "Request Timeout"},
+            {409,  "Conflict"},
+            {410,  "Gone"},
+            {411,  "Length Required"},
+            {412,  "Precondition Failed"},
+            {413,  "Payload Too Large"},
+            {414,  "URI Too Long"},
+            {415,  "Unsupported Media Type"},
+            {416,  "Range Not Satisfiable"},
+            {417,  "Expectation Failed"},
+            {418,  "I'm a teapot"},
+            {421,  "Misdirected Request"},
+            {422,  "Unprocessable Entity"},
+            {423,  "Locked"},
+            {424,  "Failed Dependency"},
+            {425,  "Too Early"},
+            {426,  "Upgrade Required"},
+            {428,  "Precondition Required"},
+            {429,  "Too Many Requests"},
+            {431,  "Request Header Fields Too Large"},
+            {451,  "Unavailable For Legal Reasons"},
+            {501,  "Not Implemented"},
+            {502,  "Bad Gateway"},
+            {503,  "Service Unavailable"},
+            {504,  "Gateway Timeout"},
+            {505,  "HTTP Version Not Supported"},
+            {506,  "Variant Also Negotiates"},
+            {507,  "Insufficient Storage"},
+            {508,  "Loop Detected"},
+            {510,  "Not Extended"},
+            {511,  "Network Authentication Required"},
+
+        });
+
+
+        auto it = _statuMsg.find(statu);
+        if(it != _statuMsg.end())
+        {
+            return it->second;
+        }
+
+        return "Unknown";
+    }
+    // 文件后缀名 获取 mime
+    static std::string ExMime(const std::string &filename)
+    {
+        std::unordered_map<std::string, std::string> _mimeMsg({
+            {".aac",        "audio/aac"},
+            {".abw",        "application/x-abiword"},
+            {".arc",        "application/x-freearc"},
+            {".avi",        "video/x-msvideo"},
+            {".azw",        "application/vnd.amazon.ebook"},
+            {".bin",        "application/octet-stream"},
+            {".bmp",        "image/bmp"},
+            {".bz",         "application/x-bzip"},
+            {".bz2",        "application/x-bzip2"},
+            {".csh",        "application/x-csh"},
+            {".css",        "text/css"},
+            {".csv",        "text/csv"},
+            {".doc",        "application/msword"},
+            {".docx",       "application/vnd.openxmlformats-officedocument.wordprocessingml.document"},
+            {".eot",        "application/vnd.ms-fontobject"},
+            {".epub",       "application/epub+zip"},
+            {".gif",        "image/gif"},
+            {".htm",        "text/html"},
+            {".html",       "text/html"},
+            {".ico",        "image/vnd.microsoft.icon"},
+            {".ics",        "text/calendar"},
+            {".jar",        "application/java-archive"},
+            {".jpeg",       "image/jpeg"},
+            {".jpg",        "image/jpeg"},
+            {".js",         "text/javascript"},
+            {".json",       "application/json"},
+            {".jsonld",     "application/ld+json"},
+            {".mid",        "audio/midi"},
+            {".midi",       "audio/x-midi"},
+            {".mjs",        "text/javascript"},
+            {".mp3",        "audio/mpeg"},
+            {".mpeg",       "video/mpeg"},
+            {".mpkg",       "application/vnd.apple.installer+xml"},
+            {".odp",        "application/vnd.oasis.opendocument.presentation"},
+            {".ods",        "application/vnd.oasis.opendocument.spreadsheet"},
+            {".odt",        "application/vnd.oasis.opendocument.text"},
+            {".oga",        "audio/ogg"},
+            {".ogv",        "video/ogg"},
+            {".ogx",        "application/ogg"},
+            {".otf",        "font/otf"},
+            {".png",        "image/png"},
+            {".pdf",        "application/pdf"},
+            {".ppt",        "application/vnd.ms-powerpoint"},
+            {".pptx",       "application/vnd.openxmlformats-officedocument.presentationml.presentation"},
+            {".rar",        "application/x-rar-compressed"},
+            {".rtf",        "application/rtf"},
+            {".sh",         "application/x-sh"},
+            {".svg",        "image/svg+xml"},
+            {".swf",        "application/x-shockwave-flash"},
+            {".tar",        "application/x-tar"},
+            {".tif",        "image/tiff"},
+            {".tiff",       "image/tiff"},
+            {".ttf",        "font/ttf"},
+            {".txt",        "text/plain"},
+            {".vsd",        "application/vnd.visio"},
+            {".wav",        "audio/wav"},
+            {".weba",       "audio/webm"},
+            {".webm",       "video/webm"},
+            {".webp",       "image/webp"},
+            {".woff",       "font/woff"},
+            {".woff2",      "font/woff2"},
+            {".xhtml",      "application/xhtml+xml"},
+            {".xls",        "application/vnd.ms-excel"},
+            {".xlsx",       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
+            {".xml",        "application/xml"},
+            {".xul",        "application/vnd.mozilla.xul+xml"},
+            {".zip",        "application/zip"},
+            {".3gp",        "video/3gpp"},
+            {".3g2",        "video/3gpp2"},
+            {".7z",         "application/x-7z-compressed"}
+        });
+
+        size_t pos = filename.find_last_of('.');
+        if(pos = std::string::npos)
+        {
+            return "application/octet-stream" ; // 没有扩展名  返回二进制流
+        }
+
+        std::string ext = filename.substr(pos);
+        
+        auto it = _mimeMsg.find(ext);
+        if(it != _mimeMsg.end())
+        {
+            return it->second;
+        }
+
+        return "application/octet-stream";
+
+    }
+    // 判断文件是否是一个目录
+    static bool IsDirectory()
+    // 判断是否是一个普通文件
+    static bool IsRegular()
+    // http 请求的资源路径有效性判断
+    static bool VaildPath()
+    
+    // 字符串分割函数 **
+    
+    size_t Split(const std::string &src, const std::string &sep
+    , std::vector<std::string> *array)
+    {
+        // 返回子串的数量
+        int offset = 0;
+        // 思想就是 不断查找  find() 子串 和 offset 处开始向后查找, 返回出现的位置
+        // 每次找的时候 从偏移量之后去找
+    
+        // abc,,,,def,
+
+        while(offset < src.size())
+        {
+            size_t pos = src.find(sep, offset);
+            if(pos == std::string::npos)
+            {
+                // 没找到 不用 分割了 从其实位置开始 都是子串
+                array->push_back(src.substr(offset));
+                return array->size();
+            }
+            
+            // if(pos == src.size()) break;
+            
+            if(pos == offset) 
+            {
+                offset = pos + sep.size();
+                continue;
+            }
+            array->push_back(src.substr(offset, pos - offset));
+            offset = pos + sep.size(); // 注意 是 size 
+            
+            // 如果 , 是最后一个 怎么办? 进不来了
+            // 测试 一下 试试看
+            // 有 ,,,,, / 出现空的  截取的子串长度是 0, 完全没有必要当成一个子串
+        }
+        
+        return array->size();
+    }
+};

@@ -593,7 +593,10 @@ private:
         int ret = epoll_ctl(_epfd, op, fd, &ev);
         if(ret < 0)
         {
-            ERR_LOG("EPOLL_CTL FAILED");
+            const int err = errno;
+            ERR_LOG("EPOLL_CTL_FAILED: epfd=%d op=%d fd=%d errno=%d %s",
+            _epfd, op, fd, err, strerror(err));
+
             return;
         }    
     
@@ -1308,7 +1311,7 @@ private:
             _channel.DisableWrite();
             if(_status == DISCONNECTING)
             {
-                return ReleaseInLoop();
+                return Release();
             }
         }
         
@@ -1331,7 +1334,7 @@ private:
             // 这里就要实际关闭掉了 不能绕圈再绕回来了
         }
             // 刷新活跃度要在 Handler Read 之后 
-        return ReleaseInLoop();
+        return Release();
     }
     void HandleAnyEvent()
     {
@@ -1357,7 +1360,7 @@ private:
     
     
    
-    void Release();  // 实际的释放接口 
+    //void Release();  // 实际的释放接口 
 
    
     // 链接建立设置后 进行 channel 回调设置 启动读监控 调用 阶段性回调
@@ -1385,7 +1388,7 @@ private:
         // 修改链接状态  
         _status = DISCONECTED;
         // 移除事件监控
-        _channel.DisableAll();
+        _channel.Remove();
         // 关闭描述符
         _socket.Close();
         // 从定时器里面销毁任务
@@ -1428,7 +1431,7 @@ private:
         // 还有一件事  上层处理不完也要释放掉 就给你一次机会 这里都要关闭
         if(_out_buffer.ReadAbleSize() == 0)
         {   
-            ReleaseInLoop();
+            Release();
         }
     }
 
@@ -1530,6 +1533,10 @@ public:
         _loop->RunInLoop(std::bind(&Connection::UpgardeInLoop, this, context, connect, msg, closed, event));
     }
 
+    void Release()
+    {
+        _loop->QueueInLoop(std::bind(&Connection::ReleaseInLoop, this));
+    }
 
 public:
     // 获取 private 成员

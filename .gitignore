@@ -7,6 +7,9 @@
 /example/testtimer
 /source/Main
 
+# Local benchmark tool and its source/build artifacts
+/WebBench/
+
 # Compiler and linker artifacts
 *.o
 *.obj
