@@ -1,12 +1,21 @@
+#pragma once
+
+#include <string>
+#include <vector>
+#include <sys/stat.h>
+#include <unordered_map>
+#include <fstream>
+#include <iostream>
+
 class Util
 {
 public:
     // 读文件  
-    static void bool ReadFile(const std::string &filename, std::string* buffer)
+    static bool ReadFile(const std::string &filename, std::string* buffer)
     {
         // 我们这里就读文件的所有内容  放到一个 string 或者 Buffer 里面
     
-        std::ifstream ifs(filename, std::ios::binary) // 文件名  打开方式 二进制打开
+        std::ifstream ifs(filename, std::ios::binary); // 文件名  打开方式 二进制打开
         if(ifs.is_open() == false)
         {
             // LOG
@@ -18,13 +27,13 @@ public:
         // 先把 偏移 移动到 文件末尾 拿到大小
         // seekg ifs.end()
         size_t fsize = 0;
-        ifs.seekg(0, ifs.end());
+        ifs.seekg(0, ifs.end);
         fsize = ifs.tellg();  
-        ifs.seekg(0, ifs.beg());
-        buffer->resize(size);
+        ifs.seekg(0, ifs.beg);
+        buffer->resize(fsize);
         // 如果用一个 string 转移 其实是有点大的  两个都要占空间 对内存消耗比较大的 转移消耗就是比较大的
 
-        ifs.read(&*(buffer[0]), fsize);
+        ifs.read(&((*buffer)[0]), fsize);
         if(ifs.good() == false)
         {
             printf("READ %s FILE FAILED!", filename.c_str());
@@ -35,9 +44,9 @@ public:
         return true;
     }
     // 写文件
-    static void bool WriteFile(const std::string &filename,  const std::string &buf)
+    static bool WriteFile(const std::string &filename,  const std::string &buf)
     {
-        ofstream ofs(filename.c_str, std::ios::binary | std::ios::trunc);
+        std::ofstream ofs(filename.c_str(), std::ios::binary | std::ios::trunc);
         if(ofs.is_open() == false)
         {
             printf("OPEN %s FILE FAILED!", filename.c_str());
@@ -62,7 +71,7 @@ public:
         // RFC3986 规定 编码格式 是 %HH
         // W3C 文档规定, 查询字符串里面的 空格, 需要被转化为 + , 解码就是 + 转 " "
         std::string res;
-        for(unsigned char& c : url)
+        for(auto& c : url)
         {
             if(c == '.' || c=='_' || c == '-' || c == '~' || isalnum(c))
             {
@@ -102,11 +111,11 @@ public:
 
             if(url[i] == '%' && i + 2 < url.size())
             {
-                string tmp;
+                std::string tmp;
                 tmp = tmp + url[i + 1] + url[i + 2];
                 i += 2;
                 char v = std::stoi(tmp, nullptr, 16);
-                ret += v;
+                res += v;
                 
                 continue; 
             }
@@ -288,15 +297,64 @@ public:
 
     }
     // 判断文件是否是一个目录
-    static bool IsDirectory()
+    static bool IsDirectory(const std::string& filename)
+    {
+        // man 2 stat  传入文件名 获取属性结构体  里面有一个 成员 st_mode 表示属性  怎么使用 & S-IFMT 看看是什么 
+        // stat.h  里面有一个宏  S_ISDIR() 
+        struct stat st;
+        int ret = stat(filename.c_str(), &st);
+        if(ret < 0)
+        {
+            return false;
+        }
+
+        return S_ISDIR(st.st_mode);
+
+    }
     // 判断是否是一个普通文件
-    static bool IsRegular()
+    static bool IsRegular(const std::string& filename)
+    {
+        struct stat st;
+        int ret = stat(filename.c_str(), &st);
+        if(ret < 0)
+        {
+            return false;
+        }
+
+        return S_ISREG(st.st_mode);
+    }
     // http 请求的资源路径有效性判断
-    static bool VaildPath()
+    static bool VaildPath(const std::string& path)
+    {
+        // /index  / 是相对根目录， 映射的是服务器的某个子目录 意味着这个目录下的文件才能被请求
+        // 客户端只能请求 相对根目录中的资源 其他地方的资源不予理会
+        // 有的坏蛋 /../login
+
+        // 遇到 .. 就 减 1 操作 只能得到 这么一个
+        // 思想就是计算目录深度  以  /  为间隔 进行字符串的分割
+        // 根据有多少子目录 计算目录深度有多少层 深度不能 < 0
+        // 注意 -- 的时候 有任意一层 去根目录外面了 都不合理
+        int level = 0;
+        std::vector<std::string> subDir;
+        
+        Split(path, "/", &subDir);
+        for(auto& dir : subDir)
+        {
+            if(dir == "..")
+            {
+                level--;
+                if(level < 0) return false;
+                continue;
+            }
+            level++;
+        }
+
+        return true;
+    }
     
     // 字符串分割函数 **
     
-    size_t Split(const std::string &src, const std::string &sep
+    static size_t Split(const std::string &src, const std::string &sep
     , std::vector<std::string> *array)
     {
         // 返回子串的数量
