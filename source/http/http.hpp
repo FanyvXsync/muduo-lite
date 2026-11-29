@@ -6,6 +6,8 @@
 #include <unordered_map>
 #include <fstream>
 #include <iostream>
+#include <regex>
+#include "../Server.hpp"
 
 class Util
 {
@@ -337,7 +339,7 @@ public:
         int level = 0;
         std::vector<std::string> subDir;
         
-        Split(path, "/", &subDir);
+        Util::Split(path, "/", &subDir);
         for(auto& dir : subDir)
         {
             if(dir == "..")
@@ -416,21 +418,21 @@ class HttpRequest
 {
 public:
     // 查询和插入 头部字段
-    void SetHeader(std::string &key, std:string &val)
+    void SetHeader(const std::string &key, const std::string &val)
     {
         _headers.insert(std::make_pair(key, val));
     }
 
-    bool HasHeader(std::string& key)
+    bool HasHeader(const std::string& key)
     {
         auto it = _headers.find(key);
         if(it != _headers.end())
-            return fasle;
+            return false;
 
         return true;
     }
 
-    std::string GetHeader(std::string &key)
+    std::string GetHeader(const std::string &key)
     {
         auto it = _headers.find(key);
         if(it != _headers.end())
@@ -439,21 +441,21 @@ public:
         return it->second;
     }
 
-    void SetParam(std::string &key, std:string &val)
+    void SetParam(const std::string &key, const std::string &val)
     {
         _params.insert(std::make_pair(key, val));
     }
 
-    bool HasParam(std::string& key)
+    bool HasParam(const std::string& key)
     {
         auto it = _params.find(key);
         if(it != _params.end())
-            return fasle;
+            return false;
 
         return true;
     }
 
-    std::string GetParam(std::string &key)
+    std::string GetParam(const std::string &key)
     {
         auto it = _params.find(key);
         if(it != _params.end())
@@ -493,7 +495,7 @@ public:
         _version.clear();
         _body.clear();
 
-        std::smatch _matches;
+        std::smatch matches;
         _matches.swap(matches);
 
         _headers.clear();
@@ -529,12 +531,12 @@ class HttpResponse
 public:
     // 构造函数  这个还是要有构造函数的
     HttpResponse():
-    ,_isRedirect(false)
+    _isRedirect(false)
     ,_statu(200)
     {}
 
     HttpResponse(int status):
-    ,_isRedirect(false)
+    _isRedirect(false)
     ,_statu(status)
     {}
 
@@ -548,11 +550,11 @@ public:
         _redirectUrl.clear();
     }
 
-    void SetHeader(std::string &key, std::string &val)
+    void SetHeader(const std::string &key, const std::string &val)
     {
         _headers.insert(std::make_pair(key, val));
     }
-    std::string GetHeader(std::string &key)
+    std::string GetHeader(const std::string &key)
     {
         auto it = _headers.find(key);
         if(it != _headers.end())
@@ -560,23 +562,23 @@ public:
 
         return it->second;
     }
-    void HasHeader(std::string &key)
+    bool HasHeader(const std::string &key)
     {
         auto it = _headers.find(key);
         if(it != _headers.end())
-            return fasle;
+            return false;
 
         return true;
     }
 
-    void SetContent(std::string &body, std::string &type)
+    void SetContent(const std::string &body, const std::string &type)
     {
         _body = body;
         // content type
         SetHeader("Content-Type", type);
     }
 
-    void SetRedirect(std::string &url, int statu = 302)
+    void SetRedirect(const std::string &url, int statu = 302)
     {
         _statu = statu;
         _isRedirect = true;
@@ -600,4 +602,261 @@ public:
     std::string _body;
     bool _isRedirect;
     std::string _redirectUrl;
+};
+
+typedef enum
+{
+    RECV_HTTP_ERR,
+    RECV_HTTP_LINE,
+    RECV_HTTP_HEAD,
+    RECV_HTTP_BODY,
+    RECV_HTTP_OVER,
+}HttpRecvStatu;
+
+#define MAX_LINE_SIZE 8192 // 一般都是 8K
+
+class HttpContext
+{
+private:
+    
+    bool RecvHttpLine(Buffer* buf)
+    {
+        if(_recvStatu != RECV_HTTP_HEAD) 
+        {
+            ERR_LOG("LINE STATUS ERROR");
+            return false;
+        }
+        // 从哪里接收呢? 针对 Connection 接收缓冲区里面拿数据
+        // 那怎么取出来呢?  Buffer 类里面 有 GetLine 成员函数
+        // 1. 获取一行数据 
+        std::string line = buf->GetLine();  
+        // 但是还有要考虑的要素  缓冲区数据不足一行 或者  一行数据超大
+        if(line.size() == 0)
+        {
+            // 不足一行  没找到 换行符, 
+            // 判断一下缓冲区的可读数据长度 如果很长了 都不足一行, 这是有问题的
+            if(buf->ReadAbleSize() > MAX_LINE_SIZE)
+            {
+                _recvStatu = RECV_HTTP_ERR;
+                _respStatu = 414; // URL TOO LONG
+                return false;
+            }
+            // 如果也不多 , 就等等新数据到来
+            return true;
+        }
+
+        if(buf->ReadAbleSize() > MAX_LINE_SIZE)
+        {
+            _recvStatu = RECV_HTTP_ERR;
+            _respStatu = 414;
+            return false;
+        }
+
+        bool ret = ParseHttpsLine(line);
+        if(!ret) return false;
+
+        // 记得略过去
+        buf->MoveReadOffset(line.size());
+        _recvStatu = RECV_HTTP_HEAD; // 这个也别忘
+        return ret;
+    }
+
+    bool ParseHttpHead(const std::string& str)
+    {
+        // 解析请求行  正则表达式 直接粘过来
+        // GET /index.html?user=zhangsan&password=123 HTTP/1.1\r\n
+        std::smatch matches;
+        std::regex e("(GET|POST|PUT|HEAD|DELETE) ([^?]*)(?:\\?(.*))? (HTTP/1\\.[01])(?:\n|\r\n)?");
+
+        bool ret = std::regex_match(str, matches ,e);
+        if(ret == false) 
+        {
+            _recvStatu = RECV_HTTP_ERR;
+            _respStatu = 400;
+            return false;
+        }
+        // 看看解析里面的数据 都在什么位置 然后给 http request 赋值
+
+        _request._method = matches[1];
+        _request._path = matches[2];
+        Util::UrlDecode(_request._path, false);
+
+        _request._version = matches[4];
+        // 查询字符串还是要单独解析的 
+        std::vector<std::string> queryStrArray;
+        std::string queryStr = matches[3];
+        // 先看 &, 再看 =
+        // 如果没有等号 格式有问题 
+        Util::Split(queryStr, "&", &queryStrArray);
+        for(auto& str: queryStrArray)
+        {
+            int pos = str.find("=");
+            if(pos == std::string::npos)
+            {
+                _recvStatu = RECV_HTTP_ERR;
+                _respStatu = 400;
+                return false;
+            }
+
+            _request.SetParam(Util::UrlDecode(str.substr(0, pos), true)
+            , Util::UrlDecode(str.substr(pos + 1), true));
+        }
+        // 但是 都完了吗?
+        // 没有 首先资源路径  和  查询字符串里面都有特殊字符 所以 这里就需要进行解码
+        // W3c 里面查询字符串 " " 转 "+"   资源路径没有这个
+    }
+
+
+    bool RecvHttpHead(Buffer* buf)
+    {
+        if(_recvStatu != RECV_HTTP_HEAD) 
+        {
+            ERR_LOG("LINE STATUS ERROR");
+            return false;
+        }
+        
+        // 一行一行取出数据 知道遇到空行为止
+        // 头部的格式是 key: val\r\n
+        std::string line = buf->GetLine();
+        while(1)
+        {
+             
+            // 但是还有要考虑的要素  缓冲区数据不足一行 或者  一行数据超大
+            if(line.size() == 0)
+            {
+                // 不足一行  没找到 换行符, 
+                // 判断一下缓冲区的可读数据长度 如果很长了 都不足一行, 这是有问题的
+                if(buf->ReadAbleSize() > MAX_LINE_SIZE)
+                {
+                    _recvStatu = RECV_HTTP_ERR;
+                    _respStatu = 414; // URL TOO LONG
+                    return false;
+                }
+                // 如果也不多 , 就等等新数据到来
+                return true;
+            }
+
+            if(buf->ReadAbleSize() > MAX_LINE_SIZE)
+            {
+                _recvStatu = RECV_HTTP_ERR;
+                _respStatu = 414;
+                return false;
+            }
+
+            if(line == "\r\n" || line == "\n") break;
+            
+            bool ret = ParseHttpsLine(line);
+            if(!ret) return false;
+
+            // 记得略过去
+            buf->MoveReadOffset(line.size());
+            
+        }
+        // 粘的上边的
+        // 但是注意头部是一行接着一行
+        
+        return true;
+    }
+
+    bool ParseHttpsLine(const std::string& line)
+    {
+        int pos = line.find(": ");
+        if(pos == std::string::npos)
+            {
+                _recvStatu = RECV_HTTP_ERR;
+                _respStatu = 400;
+                return false;
+            }
+
+        _request.SetHeader(line.substr(0, pos)
+        , line.substr(pos + 2));
+        
+        _recvStatu = RECV_HTTP_BODY;
+        return true;
+    }
+
+    bool RecvHttpBody(Buffer* buf)
+    {
+        if(_recvStatu != RECV_HTTP_BODY) 
+        {
+            ERR_LOG("BODY STATUS ERROR");
+            return false;
+        }
+
+        // 1.第一件事情 获取正文长度
+        int bodyLen = _request.ContentLenth();
+        // 如果没有正文 则请求接收完毕 
+        if(bodyLen == 0) 
+        {
+            _recvStatu = RECV_HTTP_OVER;
+            _respStatu = 200;
+            return true;
+        }
+        // 2.当前已经接收了多少正文 取决于 Request._body , size 就是正文长度
+        int curLen = _request._body.size();
+        // 实际还需要接收的正文长度
+        int realLen = bodyLen - curLen;
+        // 3.但是也要考虑 当前缓冲区中的数据 是否是全部正文  粘包
+        //  3.1 缓冲区中的数据 包含了当前请求的所有正文 则取出所需的数据
+        if(buf->ReadAbleSize() >= realLen)
+        {
+            _request._body.append(buf->ReadPosition(), realLen);
+            buf->MoveReadOffset(realLen);
+
+            _recvStatu = RECV_HTTP_OVER;
+            _respStatu = 200;
+            return true;
+        }
+        
+        //  3.2 缓冲区中数据 无法满足当前正文的需要 数据不足 取出数据 然后等待新数据到来
+        _request._body.append(buf->ReadPosition(), realLen);
+        buf->MoveReadOffset(realLen);
+        _respStatu = 200;
+        return false;
+        // string 里面有个 append 接口 是专门用来追加的
+    }
+
+public:
+    HttpContext():  // 标记好状态
+    _recvStatu(RECV_HTTP_LINE)
+    ,_respStatu(200)
+    {}
+
+    int RespStatu()
+    {
+        return _respStatu;
+    }
+
+    HttpRecvStatu RecvStatu()
+    {
+        return _recvStatu;
+    }
+
+    HttpRequest& Request()
+    {
+        return _request;
+    }
+
+    void RecvHttpRequest(Buffer *buf) // 接收并解析 http 请求  -> 功能细分
+    {
+        // 根据阶段来判断调用哪个接口
+        // 按顺序来不用 break
+        // 但是如果一般上 返回 false 怎么办? 状态没有设置过来 
+        switch(_recvStatu)
+        {
+        case RECV_HTTP_LINE:
+            RecvHttpLine(buf);
+        case RECV_HTTP_HEAD:
+            RecvHttpHead(buf);
+        case RECV_HTTP_BODY:
+            RecvHttpBody(buf);
+        }
+        
+        return;
+    }
+
+private:
+    int _respStatu; //  响应状态码
+    HttpRecvStatu _recvStatu;
+    HttpRequest _request;
 };
