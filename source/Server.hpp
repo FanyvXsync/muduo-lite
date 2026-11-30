@@ -1494,7 +1494,7 @@ public:
     }
 
     // 发送
-    void SendMeaage(const void* data, size_t len)
+    void SendMessage(const void* data, size_t len)
     {
         if (len == 0) return;
         // 传入来的 Buffer的 实际发送的时候有可能被释放掉了
@@ -1767,6 +1767,8 @@ private:
     std::vector<EventLoop*> _loops;
 
 };
+
+using PtrConnection = std::shared_ptr<Connection>;
 
 class TcpServer
 {

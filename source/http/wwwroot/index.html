@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>HTTP Server 测试页</title>
+  <style>
+    body { max-width: 680px; margin: 48px auto; padding: 0 20px; font: 16px/1.6 system-ui, sans-serif; color: #202a33; }
+    h1 { margin-bottom: 8px; }
+    form { display: grid; gap: 14px; margin-top: 24px; }
+    label { display: grid; gap: 5px; }
+    input, textarea, button { box-sizing: border-box; padding: 9px 11px; font: inherit; }
+    button { width: fit-content; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>HTTP Server 测试页</h1>
+  <p>如果你能正常看到这段中文，说明 HTML 文件已经成功返回并按 UTF-8 显示。</p>
+
+  <form action="/" method="get" accept-charset="UTF-8">
+    <label>
+      姓名
+      <input type="text" name="name" placeholder="请输入姓名">
+    </label>
+    <label>
+      留言
+      <textarea name="message" rows="4" placeholder="这是一条表单测试留言"></textarea>
+    </label>
+    <button type="submit">提交测试</button>
+  </form>
+</body>
+</html>

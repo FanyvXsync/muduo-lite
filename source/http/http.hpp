@@ -206,7 +206,7 @@ public:
         return "Unknown";
     }
     // 文件后缀名 获取 mime
-    static std::string ExMime(const std::string &filename)
+    static std::string ExtMime(const std::string &filename)
     {
         std::unordered_map<std::string, std::string> _mimeMsg({
             {".aac",        "audio/aac"},
@@ -423,7 +423,7 @@ public:
         _headers.insert(std::make_pair(key, val));
     }
 
-    bool HasHeader(const std::string& key)
+    bool HasHeader(const std::string& key) const 
     {
         auto it = _headers.find(key);
         if(it != _headers.end())
@@ -432,7 +432,7 @@ public:
         return true;
     }
 
-    std::string GetHeader(const std::string &key)
+    std::string GetHeader(const std::string &key) const 
     {
         auto it = _headers.find(key);
         if(it != _headers.end())
@@ -476,7 +476,7 @@ public:
         return std::stol(clen);
     }
 
-    bool Close()  // 长短链接
+    bool Close() const   // 长短链接
     {
         // 没有 Connection  , || close  短链接
         // 否则都是长链接
@@ -492,7 +492,7 @@ public:
     {
         _method.clear();
         _path.clear();
-        _version.clear();
+        _version = "HTTP/1.1";
         _body.clear();
 
         std::smatch matches;
@@ -504,7 +504,7 @@ public:
 public:
     std::string _method;
     std::string _path;
-    std::string _version;
+    std::string _version = "HTTP/1.1";
     std::string _body;
     std::smatch _matches; // 资源路径正则提取的数据
     std::unordered_map<std::string, std::string> _headers;
@@ -550,11 +550,11 @@ public:
         _redirectUrl.clear();
     }
 
-    void SetHeader(const std::string &key, const std::string &val)
+    void SetHeader(const std::string &key, const std::string &val) 
     {
         _headers.insert(std::make_pair(key, val));
     }
-    std::string GetHeader(const std::string &key)
+    std::string GetHeader(const std::string &key) const 
     {
         auto it = _headers.find(key);
         if(it != _headers.end())
@@ -562,7 +562,7 @@ public:
 
         return it->second;
     }
-    bool HasHeader(const std::string &key)
+    bool HasHeader(const std::string &key) const 
     {
         auto it = _headers.find(key);
         if(it != _headers.end())
@@ -587,7 +587,7 @@ public:
         // 并没有头部字段的设置  后面组织的时候再设置上
     }
 
-    bool Close()
+    bool Close() const 
     {
         
         if(HasHeader("Connection") == true && GetHeader("Connection") == "keep-alive")
@@ -863,6 +863,11 @@ public:
         _request.Reset();
     }
 
+    bool Close()
+    {
+        return _request._headers["Connection"] != "keep-alive";
+    }
+
 private:
     int _respStatu; //  响应状态码
     HttpRecvStatu _recvStatu;
@@ -871,15 +876,20 @@ private:
 
 class HttpServer
 {
+private:
+    using Handler = std::function<void(const HttpRequest& , HttpResponse*)>;// 一个输入参数一个输出参数
+    using HandlerList = std::vector<std::pair<std::regex, Handler>>;
+
+
 private:    
     // 真正实现功能的  公有是提供给用户的
     void OnConnected(const PtrConnection& conn)
     {
-        conn->SetContext(HttpContext());
-        DBG_LOG("NEW CONNECTION %p", conn.GetId());
+        conn->SetContest(HttpContext());
+        DBG_LOG("NEW CONNECTION %ld", conn->GetId());
     }
     
-    void ErrorHandler(const HttpRquest& req, HttpResponse* resp)
+    void ErrorHandler(const HttpRequest& req, HttpResponse* resp)
     {
         // 组织一个错误展示页面
         std::string body;
@@ -894,7 +904,7 @@ private:
         body += Util::StatuDesc(resp->_statu);
         body += "</h1>";  // 加大加粗
         body += "</body>";
-        body += "</html>"
+        body += "</html>";
         // 把页面数据 当做响应正文 放到 rsp 中
         
         resp->SetContent(body, "text/.html");
@@ -905,44 +915,45 @@ private:
        while(buf->ReadAbleSize() > 0)
        {
             // 1. 获取上下文
-            HttpContext *context = conn->GetContext()->Get<HttpRequest>();
+            HttpContext *context = conn->GetContest()->Get<HttpContext>();
             // 2. 通过上下文解析 得到 HttpRquest 对象
             //   1. 如果缓冲区数据 解析出错 就直接回复出错响应
             //   2. 如果解析正常, 且请求已经获取完毕 才开始进行处理
             context->RecvHttpRequest(buf);
             // 错误处理 写入一个错误页面
+            HttpRequest &req = context->Request();
             HttpResponse resp(context->RespStatu());  // 记得状态码初始化一下 要不然 Err 里面有问题
-
-            if(context.RecvStatus() >= 400)
+           
+            if(context->RecvStatu() >= 400)
             {
                 ErrorHandler(req, &resp);
                 WriteResponse(conn, resp, req);
-                conn->CloseConnection();
+                conn->ClosedConnection();
                 return ;
             }
 
-            if(context.RespStatu() != RECV_HTTP_OVER)
+            if(context->RespStatu() != RECV_HTTP_OVER)
             {
                 // 请求不完整 退出  等下一次调用
                 return ;
             }
 
             // 3. 请求路由 + 业务处理
-            HttpRquest &req = context->Request();
+            
             
             // 4. 对 HttPResponse 进行组织发送
             Route(req, &resp);
             WriteResponse(conn, resp, req);
             // 5. 重置上下文 防止下一次处理的时候 不要收到这次的影响
-            context.Reset();
+            context->Reset();
             // 5. 根据长短链接判断是否关闭或者继续处理
-            if(conn->Close() == true) conn->CloseConnection();
+            if(context->Close() == true) conn->ClosedConnection();
             // 如果不是短链接 怎么办? 这里面是个死循环
         }
     }
 
 
-    void Route(const HttpRquest& req, HttpResponse* resp)
+    void Route( HttpRequest& req, HttpResponse* resp)
     {
         // 1. 对请求进行分辨 是一个静态资源请求 还是一个功能性请求
         // GET  HEAD 都先默认是 静态资源请求
@@ -952,7 +963,7 @@ private:
         // 静态资源请求 则进行静态资源处理
         // 功能请求 就通过请求路由表 来查看是哪个功能函数 来进行处理
         // 不是静态 也没设置 对应的功能性请求处理函数 就返回 404
-        if(IsFileRequest(req))
+        if(IsFileRequest(req, resp))
         {
             return FileHandler(req, resp);
         }
@@ -983,7 +994,7 @@ private:
         // 怎么转大写? transform,  toupper
     }
 
-    void Dispatcher(const HandlerList& handlers,const HttpRquest& req, HttpResponse* resp)
+    void Dispatcher(const HandlerList& handlers, HttpRequest& req, HttpResponse* resp)
     {
         // 在对应请求方法 的路由表中 查找对应请求是否含有对应资源请求的处理函数
         // 有就调用 没有就返回 404  下面是返回 405
@@ -992,10 +1003,10 @@ private:
         // /numbers/(\d+) /numbers/12345
         for(auto& handler: handlers)
         {
-            std::regex &re = handler->first;   // 这里正则表达式 编译的时候很耗时所以 我们直接存 regex 对象
-            Handler &functor = handler->second;
+            const std::regex &re = handler.first;   // 这里正则表达式 编译的时候很耗时所以 我们直接存 regex 对象
+            const Handler &functor = handler.second;
 
-            bool ret = std::regex_match(req._patch, req._matches, re);
+            bool ret = std::regex_match(req._path, req._matches, re);
             if(ret == false)
             {
                 continue;
@@ -1005,7 +1016,7 @@ private:
         }
 
     }
-    bool IsFileHandler(const HttpRquest& req, HttpResponse* resp)
+    bool IsFileRequest(const HttpRequest& req, HttpResponse* resp)
     {
         // 1. 必须设置了 静态资源根目录
         if(_baseDir.empty()) return false;
@@ -1016,7 +1027,7 @@ private:
         // 4. 请求的资源必须存在  特殊如果请求的是 / ,  平时请求的话 只写.com  浏览器默认加上一个 /
         
         std::string reqPath = _baseDir + req._path;  // 避免直接修改 
-        if(reqPath.back() == "/")
+        if(reqPath.back() == '/')
         {
            reqPath += "index.html";
         }
@@ -1025,12 +1036,12 @@ private:
         {
             return false;
         }
-        req._path = reqPath; // 如果请求 就是静态资源请求 需要加上这个 html 是特殊情况
+         // 如果请求 就是静态资源请求 需要加上这个 html 是特殊情况
 
         return true;
     }
 
-    void WriteResponse(const PtrConnection& conn, const HttpResponse& resp, const HttpRequest& req)
+    void WriteResponse(const PtrConnection& conn, HttpResponse& resp, const  HttpRequest& req)
     {
         //1. 完善头部字段
         if(req.Close() == true)
@@ -1052,6 +1063,7 @@ private:
         {
             resp.SetHeader("Location", resp._redirectUrl);
         }
+
         //2. 组织字符串
         std::stringstream respStr;
         respStr << req._version << " " << std::to_string(resp._statu) << " " << Util::StatuDesc(resp._statu) << "\r\n";
@@ -1061,42 +1073,78 @@ private:
         }
         respStr << "\r\n";
         //3. 发送
-        conn->Send(respStr.str().c_str(), respStr.str().size());
+        conn->SendMessage(respStr.str().c_str(), respStr.str().size());
     }
 
-    bool FileHandler(const HttpResponse &req, const HttPResponse &resp)
+    void FileHandler(const HttpRequest &req,  HttpResponse *resp)
     {
         // 把静态资源请求放到 body 里面  并设置 mime
         // 我们判断的时候 已经确定是静态资源 并且是 加上路径了
         // 其实 在这里加上也不是很合理   后续再调整吧
-        bool ret = Util::ReadFile(req._path, resp->_body);
-        if(ret == false) return false;
+
+        // 后续调整来喽
+        std::string reqPath = _baseDir + req._path;  // 避免直接修改 
+        if(reqPath.back() == '/')
+        {
+           reqPath += "index.html";
+        }
+
+        bool ret = Util::ReadFile(reqPath, &resp->_body);
+        if(ret == false) return ;
 
         // 设置mime
-        std::string mime = Util::ExtMime(req._path);
-        resp.SetHeader("Content-Type", mime);
+        std::string mime = Util::ExtMime(reqPath);
+        resp->SetHeader("Content-Type", mime);
 
-        return true;
+        return ;
     }
 
 public:
-    void HttpServer()
+    HttpServer(uint16_t port, uint32_t timeout = 30)// 监听服务器至少要传入一个 端口 是用来初始化 sever的
+    : _server(port)
+    {
+        _server.EnableInactiveRelease(timeout);
+        _server.SetConnectedCallBack(std::bind(&HttpServer::OnConnected, this ,std::placeholders::_1));
+        _server.SetMessageCallBack(std::bind(&HttpServer::OnMessage, this ,std::placeholders::_1, std::placeholders::_2));
+    } 
+    
     void SetBaseDir(const std::string& dir)
-    void Get(const std::string& pattern, Handler &Handler)
-    void Put(const std::string& pattern, Handler &Handler)
-    void Post(const std::string& pattern, Handler &Handler)
-    void Delete(const std::string& pattern, Handler &Handler)
+    {
+        assert(Util::IsDirectory(ret));
+        _baseDir = dir;
+    }
+    void Get(const std::string& pattern, Handler &handler)
+    {
+        _getRoute.push_back(std::make_pair(std::regex(pattern), handler));  // 注意是请求(正则表达式)
+    }
 
-    void SetThreadConut()
+    void Put(const std::string& pattern, Handler &handler)
+    {
+        _putRoute.push_back(std::make_pair(std::regex(pattern), handler));
+    }
+    void Post(const std::string& pattern, Handler &handler)
+    {
+        _postRoute.push_back(std::make_pair(std::regex(pattern), handler));
+    }
+    void Delete(const std::string& pattern, Handler &handler)
+    {
+        _deleteRoute.push_back(std::make_pair(std::regex(pattern), handler));
+    }
+    void SetThreadConut(int count)
+    {
+        _server.SetThreadCount(count);
+    }
     void Listen()
-    void EnableInactiveRelease()
+    {
+        _server.Start();
+    }
+    //void EnableInactiveRelease() // 融合进构造里面 因为 HttpServer 默认就应该有这个功能
 
     // 方法映射表 一个方法一个表  <string, function>
     // 根据请求直接调   但是有一种 /number/1234 -- Number()
     // 数字是不一样的  我们要怎么处理, 所以 这里的 string 不是资源路径 而是正则表达式 /number/\d+
 private:
-    using Handler = std::function<void(const HttpRequest& , HttpResponse*)>;// 一个输入参数一个输出参数
-    using HandlerList = std::unordered_map<std::regex, Handler>;
+    
     HandlerList _getRoute;
     HandlerList _postRoute;
     HandlerList _deleteRoute;
