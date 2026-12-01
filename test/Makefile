@@ -1,4 +1,4 @@
-all: client1
+all: client5
 client:client1.cc
 	g++ -std=c++11 $^ -o $@ -lpthread;
 
