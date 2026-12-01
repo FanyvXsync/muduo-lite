@@ -27,24 +27,24 @@ std::string RequestStr(const HttpRequest& req)
 
 void Hello(const HttpRequest&req, HttpResponse *resp)
 {
-    resp->SetContent(Request(req), "text/plain");
+    resp->SetContent(RequestStr(req), "text/plain");
 } 
 
 void Login(const HttpRequest&req, HttpResponse *resp)
 {
-    resp->SetContent(Request(req), "text/plain");
+    resp->SetContent(RequestStr(req), "text/plain");
 } 
 void Put(const HttpRequest&req, HttpResponse *resp)
 {
-    resp->SetContent(Request(req), "text/plain");
+    resp->SetContent(RequestStr(req), "text/plain");
 } 
 void Post(const HttpRequest&req, HttpResponse *resp)
 {
-    resp->SetContent(Request(req), "text/plain");
+    resp->SetContent(RequestStr(req), "text/plain");
 } 
 void Delete(const HttpRequest&req, HttpResponse *resp)
 {
-    resp->SetContent(Request(req), "text/plain");
+    resp->SetContent(RequestStr(req), "text/plain");
 } 
 
 

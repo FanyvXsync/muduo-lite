@@ -9,6 +9,150 @@
 #include <regex>
 #include "../Server.hpp"
 
+
+std::unordered_map<std::string, std::string> _mimeMsg({
+            {".aac",        "audio/aac"},
+            {".abw",        "application/x-abiword"},
+            {".arc",        "application/x-freearc"},
+            {".avi",        "video/x-msvideo"},
+            {".azw",        "application/vnd.amazon.ebook"},
+            {".bin",        "application/octet-stream"},
+            {".bmp",        "image/bmp"},
+            {".bz",         "application/x-bzip"},
+            {".bz2",        "application/x-bzip2"},
+            {".csh",        "application/x-csh"},
+            {".css",        "text/css"},
+            {".csv",        "text/csv"},
+            {".doc",        "application/msword"},
+            {".docx",       "application/vnd.openxmlformats-officedocument.wordprocessingml.document"},
+            {".eot",        "application/vnd.ms-fontobject"},
+            {".epub",       "application/epub+zip"},
+            {".gif",        "image/gif"},
+            {".htm",        "text/html"},
+            {".html",       "text/html"},
+            {".ico",        "image/vnd.microsoft.icon"},
+            {".ics",        "text/calendar"},
+            {".jar",        "application/java-archive"},
+            {".jpeg",       "image/jpeg"},
+            {".jpg",        "image/jpeg"},
+            {".js",         "text/javascript"},
+            {".json",       "application/json"},
+            {".jsonld",     "application/ld+json"},
+            {".mid",        "audio/midi"},
+            {".midi",       "audio/x-midi"},
+            {".mjs",        "text/javascript"},
+            {".mp3",        "audio/mpeg"},
+            {".mpeg",       "video/mpeg"},
+            {".mpkg",       "application/vnd.apple.installer+xml"},
+            {".odp",        "application/vnd.oasis.opendocument.presentation"},
+            {".ods",        "application/vnd.oasis.opendocument.spreadsheet"},
+            {".odt",        "application/vnd.oasis.opendocument.text"},
+            {".oga",        "audio/ogg"},
+            {".ogv",        "video/ogg"},
+            {".ogx",        "application/ogg"},
+            {".otf",        "font/otf"},
+            {".png",        "image/png"},
+            {".pdf",        "application/pdf"},
+            {".ppt",        "application/vnd.ms-powerpoint"},
+            {".pptx",       "application/vnd.openxmlformats-officedocument.presentationml.presentation"},
+            {".rar",        "application/x-rar-compressed"},
+            {".rtf",        "application/rtf"},
+            {".sh",         "application/x-sh"},
+            {".svg",        "image/svg+xml"},
+            {".swf",        "application/x-shockwave-flash"},
+            {".tar",        "application/x-tar"},
+            {".tif",        "image/tiff"},
+            {".tiff",       "image/tiff"},
+            {".ttf",        "font/ttf"},
+            {".txt",        "text/plain"},
+            {".vsd",        "application/vnd.visio"},
+            {".wav",        "audio/wav"},
+            {".weba",       "audio/webm"},
+            {".webm",       "video/webm"},
+            {".webp",       "image/webp"},
+            {".woff",       "font/woff"},
+            {".woff2",      "font/woff2"},
+            {".xhtml",      "application/xhtml+xml"},
+            {".xls",        "application/vnd.ms-excel"},
+            {".xlsx",       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
+            {".xml",        "application/xml"},
+            {".xul",        "application/vnd.mozilla.xul+xml"},
+            {".zip",        "application/zip"},
+            {".3gp",        "video/3gpp"},
+            {".3g2",        "video/3gpp2"},
+            {".7z",         "application/x-7z-compressed"}
+        });
+//
+std::unordered_map<int, std::string> _statuMsg({
+            {100,  "Continue"},
+            {101,  "Switching Protocol"},
+            {102,  "Processing"},
+            {103,  "Early Hints"},
+            {200,  "OK"},
+            {201,  "Created"},
+            {202,  "Accepted"},
+            {203,  "Non-Authoritative Information"},
+            {204,  "No Content"},
+            {205,  "Reset Content"},
+            {206,  "Partial Content"},
+            {207,  "Multi-Status"},
+            {208,  "Already Reported"},
+            {226,  "IM Used"},
+            {300,  "Multiple Choice"},
+            {301,  "Moved Permanently"},
+            {302,  "Found"},
+            {303,  "See Other"},
+            {304,  "Not Modified"},
+            {305,  "Use Proxy"},
+            {306,  "unused"},
+            {307,  "Temporary Redirect"},
+            {308,  "Permanent Redirect"},
+            {400,  "Bad Request"},
+            {401,  "Unauthorized"},
+            {402,  "Payment Required"},
+            {403,  "Forbidden"},
+            {404,  "Not Found"},
+            {405,  "Method Not Allowed"},
+            {406,  "Not Acceptable"},
+            {407,  "Proxy Authentication Required"},
+            {408,  "Request Timeout"},
+            {409,  "Conflict"},
+            {410,  "Gone"},
+            {411,  "Length Required"},
+            {412,  "Precondition Failed"},
+            {413,  "Payload Too Large"},
+            {414,  "URI Too Long"},
+            {415,  "Unsupported Media Type"},
+            {416,  "Range Not Satisfiable"},
+            {417,  "Expectation Failed"},
+            {418,  "I'm a teapot"},
+            {421,  "Misdirected Request"},
+            {422,  "Unprocessable Entity"},
+            {423,  "Locked"},
+            {424,  "Failed Dependency"},
+            {425,  "Too Early"},
+            {426,  "Upgrade Required"},
+            {428,  "Precondition Required"},
+            {429,  "Too Many Requests"},
+            {431,  "Request Header Fields Too Large"},
+            {451,  "Unavailable For Legal Reasons"},
+            {501,  "Not Implemented"},
+            {502,  "Bad Gateway"},
+            {503,  "Service Unavailable"},
+            {504,  "Gateway Timeout"},
+            {505,  "HTTP Version Not Supported"},
+            {506,  "Variant Also Negotiates"},
+            {507,  "Insufficient Storage"},
+            {508,  "Loop Detected"},
+            {510,  "Not Extended"},
+            {511,  "Network Authentication Required"},
+
+        });
+//
+
+
+
+
 class Util
 {
 public:
@@ -130,71 +274,7 @@ public:
     // 响应状态码 描述信息
     static std::string StatuDesc(int statu)
     {
-        std::unordered_map<int, std::string> _statuMsg({
-            {100,  "Continue"},
-            {101,  "Switching Protocol"},
-            {102,  "Processing"},
-            {103,  "Early Hints"},
-            {200,  "OK"},
-            {201,  "Created"},
-            {202,  "Accepted"},
-            {203,  "Non-Authoritative Information"},
-            {204,  "No Content"},
-            {205,  "Reset Content"},
-            {206,  "Partial Content"},
-            {207,  "Multi-Status"},
-            {208,  "Already Reported"},
-            {226,  "IM Used"},
-            {300,  "Multiple Choice"},
-            {301,  "Moved Permanently"},
-            {302,  "Found"},
-            {303,  "See Other"},
-            {304,  "Not Modified"},
-            {305,  "Use Proxy"},
-            {306,  "unused"},
-            {307,  "Temporary Redirect"},
-            {308,  "Permanent Redirect"},
-            {400,  "Bad Request"},
-            {401,  "Unauthorized"},
-            {402,  "Payment Required"},
-            {403,  "Forbidden"},
-            {404,  "Not Found"},
-            {405,  "Method Not Allowed"},
-            {406,  "Not Acceptable"},
-            {407,  "Proxy Authentication Required"},
-            {408,  "Request Timeout"},
-            {409,  "Conflict"},
-            {410,  "Gone"},
-            {411,  "Length Required"},
-            {412,  "Precondition Failed"},
-            {413,  "Payload Too Large"},
-            {414,  "URI Too Long"},
-            {415,  "Unsupported Media Type"},
-            {416,  "Range Not Satisfiable"},
-            {417,  "Expectation Failed"},
-            {418,  "I'm a teapot"},
-            {421,  "Misdirected Request"},
-            {422,  "Unprocessable Entity"},
-            {423,  "Locked"},
-            {424,  "Failed Dependency"},
-            {425,  "Too Early"},
-            {426,  "Upgrade Required"},
-            {428,  "Precondition Required"},
-            {429,  "Too Many Requests"},
-            {431,  "Request Header Fields Too Large"},
-            {451,  "Unavailable For Legal Reasons"},
-            {501,  "Not Implemented"},
-            {502,  "Bad Gateway"},
-            {503,  "Service Unavailable"},
-            {504,  "Gateway Timeout"},
-            {505,  "HTTP Version Not Supported"},
-            {506,  "Variant Also Negotiates"},
-            {507,  "Insufficient Storage"},
-            {508,  "Loop Detected"},
-            {510,  "Not Extended"},
-            {511,  "Network Authentication Required"},
-
-        });
+        
 
 
         auto it = _statuMsg.find(statu);
@@ -208,81 +288,9 @@ public:
     // 文件后缀名 获取 mime
     static std::string ExtMime(const std::string &filename)
     {
-        std::unordered_map<std::string, std::string> _mimeMsg({
-            {".aac",        "audio/aac"},
-            {".abw",        "application/x-abiword"},
-            {".arc",        "application/x-freearc"},
-            {".avi",        "video/x-msvideo"},
-            {".azw",        "application/vnd.amazon.ebook"},
-            {".bin",        "application/octet-stream"},
-            {".bmp",        "image/bmp"},
-            {".bz",         "application/x-bzip"},
-            {".bz2",        "application/x-bzip2"},
-            {".csh",        "application/x-csh"},
-            {".css",        "text/css"},
-            {".csv",        "text/csv"},
-            {".doc",        "application/msword"},
-            {".docx",       "application/vnd.openxmlformats-officedocument.wordprocessingml.document"},
-            {".eot",        "application/vnd.ms-fontobject"},
-            {".epub",       "application/epub+zip"},
-            {".gif",        "image/gif"},
-            {".htm",        "text/html"},
-            {".html",       "text/html"},
-            {".ico",        "image/vnd.microsoft.icon"},
-            {".ics",        "text/calendar"},
-            {".jar",        "application/java-archive"},
-            {".jpeg",       "image/jpeg"},
-            {".jpg",        "image/jpeg"},
-            {".js",         "text/javascript"},
-            {".json",       "application/json"},
-            {".jsonld",     "application/ld+json"},
-            {".mid",        "audio/midi"},
-            {".midi",       "audio/x-midi"},
-            {".mjs",        "text/javascript"},
-            {".mp3",        "audio/mpeg"},
-            {".mpeg",       "video/mpeg"},
-            {".mpkg",       "application/vnd.apple.installer+xml"},
-            {".odp",        "application/vnd.oasis.opendocument.presentation"},
-            {".ods",        "application/vnd.oasis.opendocument.spreadsheet"},
-            {".odt",        "application/vnd.oasis.opendocument.text"},
-            {".oga",        "audio/ogg"},
-            {".ogv",        "video/ogg"},
-            {".ogx",        "application/ogg"},
-            {".otf",        "font/otf"},
-            {".png",        "image/png"},
-            {".pdf",        "application/pdf"},
-            {".ppt",        "application/vnd.ms-powerpoint"},
-            {".pptx",       "application/vnd.openxmlformats-officedocument.presentationml.presentation"},
-            {".rar",        "application/x-rar-compressed"},
-            {".rtf",        "application/rtf"},
-            {".sh",         "application/x-sh"},
-            {".svg",        "image/svg+xml"},
-            {".swf",        "application/x-shockwave-flash"},
-            {".tar",        "application/x-tar"},
-            {".tif",        "image/tiff"},
-            {".tiff",       "image/tiff"},
-            {".ttf",        "font/ttf"},
-            {".txt",        "text/plain"},
-            {".vsd",        "application/vnd.visio"},
-            {".wav",        "audio/wav"},
-            {".weba",       "audio/webm"},
-            {".webm",       "video/webm"},
-            {".webp",       "image/webp"},
-            {".woff",       "font/woff"},
-            {".woff2",      "font/woff2"},
-            {".xhtml",      "application/xhtml+xml"},
-            {".xls",        "application/vnd.ms-excel"},
-            {".xlsx",       "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"},
-            {".xml",        "application/xml"},
-            {".xul",        "application/vnd.mozilla.xul+xml"},
-            {".zip",        "application/zip"},
-            {".3gp",        "video/3gpp"},
-            {".3g2",        "video/3gpp2"},
-            {".7z",         "application/x-7z-compressed"}
-        });
-
+        
         size_t pos = filename.find_last_of('.');
-        if(pos = std::string::npos)
+        if(pos == std::string::npos)
         {
             return "application/octet-stream" ; // 没有扩展名  返回二进制流
         }
@@ -427,18 +435,18 @@ public:
     {
         auto it = _headers.find(key);
         if(it != _headers.end())
-            return false;
+            return true;
 
-        return true;
+        return false;
     }
 
     std::string GetHeader(const std::string &key) const 
     {
         auto it = _headers.find(key);
         if(it != _headers.end())
-            return "";
+            return it->second;
 
-        return it->second;
+        return "";
     }
 
     void SetParam(const std::string &key, const std::string &val)
@@ -450,18 +458,18 @@ public:
     {
         auto it = _params.find(key);
         if(it != _params.end())
-            return false;
+            return true;
 
-        return true;
+        return false;
     }
 
     std::string GetParam(const std::string &key)
     {
         auto it = _params.find(key);
         if(it != _params.end())
-            return "";
+            return it->second;
 
-        return it->second;
+        return "";
     }
 
     size_t ContentLenth()
@@ -558,17 +566,17 @@ public:
     {
         auto it = _headers.find(key);
         if(it != _headers.end())
-            return "";
+            return it->second;
 
-        return it->second;
+        return "";
     }
     bool HasHeader(const std::string &key) const 
     {
         auto it = _headers.find(key);
         if(it != _headers.end())
-            return false;
+            return true;
 
-        return true;
+        return false;
     }
 
     void SetContent(const std::string &body, const std::string &type)
@@ -621,7 +629,7 @@ private:
     
     bool RecvHttpLine(Buffer* buf)
     {
-        if(_recvStatu != RECV_HTTP_HEAD) 
+        if(_recvStatu != RECV_HTTP_LINE) 
         {
             ERR_LOG("LINE STATUS ERROR");
             return false;
@@ -652,7 +660,7 @@ private:
             return false;
         }
 
-        bool ret = ParseHttpsLine(line);
+        bool ret = ParseHttpLine(line);
         if(!ret) return false;
 
         // 记得略过去
@@ -661,7 +669,7 @@ private:
         return ret;
     }
 
-    bool ParseHttpHead(const std::string& str)
+    bool ParseHttpLine(const std::string& str)
     {
         // 解析请求行  正则表达式 直接粘过来
         // GET /index.html?user=zhangsan&password=123 HTTP/1.1\r\n
@@ -705,6 +713,8 @@ private:
         // 但是 都完了吗?
         // 没有 首先资源路径  和  查询字符串里面都有特殊字符 所以 这里就需要进行解码
         // W3c 里面查询字符串 " " 转 "+"   资源路径没有这个
+
+        return true;
     }
 
 
@@ -712,16 +722,16 @@ private:
     {
         if(_recvStatu != RECV_HTTP_HEAD) 
         {
-            ERR_LOG("LINE STATUS ERROR");
+            ERR_LOG("HEAD STATUS ERROR");
             return false;
         }
         
         // 一行一行取出数据 知道遇到空行为止
         // 头部的格式是 key: val\r\n
-        std::string line = buf->GetLine();
+        
         while(1)
         {
-             
+            std::string line = buf->GetLine();
             // 但是还有要考虑的要素  缓冲区数据不足一行 或者  一行数据超大
             if(line.size() == 0)
             {
@@ -744,23 +754,31 @@ private:
                 return false;
             }
 
-            if(line == "\r\n" || line == "\n") break;
+            if(line == "\r\n" || line == "\n") 
+            {
+                buf->MoveReadOffset(line.size());
+                break;
+            }
             
-            bool ret = ParseHttpsLine(line);
+            size_t lineSzie = line.size();
+            bool ret = ParseHttpHead(line);
             if(!ret) return false;
 
             // 记得略过去
-            buf->MoveReadOffset(line.size());
+            buf->MoveReadOffset(lineSzie);
             
         }
         // 粘的上边的
         // 但是注意头部是一行接着一行
-        
+        _recvStatu = RECV_HTTP_BODY;
         return true;
     }
 
-    bool ParseHttpsLine(const std::string& line)
+    bool ParseHttpHead(std::string& line)
     {
+        if(line.back() == '\n') line.pop_back();
+        if(line.back() == '\r') line.pop_back();
+        
         int pos = line.find(": ");
         if(pos == std::string::npos)
             {
@@ -772,7 +790,7 @@ private:
         _request.SetHeader(line.substr(0, pos)
         , line.substr(pos + 2));
         
-        _recvStatu = RECV_HTTP_BODY;
+        
         return true;
     }
 
@@ -810,8 +828,8 @@ private:
         }
         
         //  3.2 缓冲区中数据 无法满足当前正文的需要 数据不足 取出数据 然后等待新数据到来
-        _request._body.append(buf->ReadPosition(), realLen);
-        buf->MoveReadOffset(realLen);
+        _request._body.append(buf->ReadPosition(), buf->ReadAbleSize());
+        buf->MoveReadOffset(buf->ReadAbleSize());
         _respStatu = 200;
         return false;
         // string 里面有个 append 接口 是专门用来追加的
@@ -865,7 +883,7 @@ public:
 
     bool Close()
     {
-        return _request._headers["Connection"] != "keep-alive";
+        return _request._headers["Connection"] == "keep-alive";
     }
 
 private:
@@ -887,6 +905,11 @@ private:
     {
         conn->SetContest(HttpContext());
         DBG_LOG("NEW CONNECTION %ld", conn->GetId());
+    }
+
+    void OnClosed(const PtrConnection& conn)
+    {
+        DBG_LOG("CLOSED CONNECTION %ld", conn->GetId());
     }
     
     void ErrorHandler(const HttpRequest& req, HttpResponse* resp)
@@ -924,15 +947,18 @@ private:
             HttpRequest &req = context->Request();
             HttpResponse resp(context->RespStatu());  // 记得状态码初始化一下 要不然 Err 里面有问题
            
-            if(context->RecvStatu() >= 400)
+            if(context->RespStatu() >= 400)
             {
                 ErrorHandler(req, &resp);
                 WriteResponse(conn, resp, req);
+                
+                context->Reset();  // 一定要重置 不然会循环调用
+                buf->MoveReadOffset(buf->ReadAbleSize());
                 conn->ClosedConnection();
                 return ;
             }
 
-            if(context->RespStatu() != RECV_HTTP_OVER)
+            if(context->RecvStatu() != RECV_HTTP_OVER)
             {
                 // 请求不完整 退出  等下一次调用
                 return ;
@@ -945,9 +971,10 @@ private:
             Route(req, &resp);
             WriteResponse(conn, resp, req);
             // 5. 重置上下文 防止下一次处理的时候 不要收到这次的影响
-            context->Reset();
+            if(context->Close() == false) conn->ClosedConnection();
+            
             // 5. 根据长短链接判断是否关闭或者继续处理
-            if(context->Close() == true) conn->ClosedConnection();
+            context->Reset();
             // 如果不是短链接 怎么办? 这里面是个死循环
         }
     }
@@ -1044,17 +1071,17 @@ private:
     void WriteResponse(const PtrConnection& conn, HttpResponse& resp, const  HttpRequest& req)
     {
         //1. 完善头部字段
-        if(req.Close() == true)
+        if(req.Close() == false)
             resp.SetHeader("Connection", "close");
         else 
             resp.SetHeader("Connection", "keep-alive");
         // 正文长度
-        if(resp._body.empty() == false && resp.HasHeader("Content-Length") == false)
+        if(resp._body.empty() == false && resp.HasHeader("Content-Length") == true)
         {
             resp.SetHeader("Content-Length", std::to_string(resp._body.size()));
         }
         // 正文类型
-        if(resp._body.empty() == false && resp.HasHeader("Content-Type") == false)
+        if(resp._body.empty() == false && resp.HasHeader("Content-Type") == true)
         {
             resp.SetHeader("Content-Type", "application/octet-stream");
         }
@@ -1073,6 +1100,8 @@ private:
         }
         respStr << "\r\n";
         //3. 发送
+        respStr << resp._body;
+
         conn->SendMessage(respStr.str().c_str(), respStr.str().size());
     }
 
@@ -1100,33 +1129,34 @@ private:
     }
 
 public:
-    HttpServer(uint16_t port, uint32_t timeout = 30)// 监听服务器至少要传入一个 端口 是用来初始化 sever的
+    HttpServer(uint16_t port, uint32_t timeout = 10)// 监听服务器至少要传入一个 端口 是用来初始化 sever的
     : _server(port)
     {
         _server.EnableInactiveRelease(timeout);
         _server.SetConnectedCallBack(std::bind(&HttpServer::OnConnected, this ,std::placeholders::_1));
+        _server.SetClosedCallBack(std::bind(&HttpServer::OnClosed, this, std::placeholders::_1));
         _server.SetMessageCallBack(std::bind(&HttpServer::OnMessage, this ,std::placeholders::_1, std::placeholders::_2));
     } 
     
     void SetBaseDir(const std::string& dir)
     {
-        assert(Util::IsDirectory(ret));
+        assert(Util::IsDirectory(dir));
         _baseDir = dir;
     }
-    void Get(const std::string& pattern, Handler &handler)
+    void Get(const std::string& pattern, const Handler &handler)
     {
         _getRoute.push_back(std::make_pair(std::regex(pattern), handler));  // 注意是请求(正则表达式)
     }
 
-    void Put(const std::string& pattern, Handler &handler)
+    void Put(const std::string& pattern, const Handler &handler)
     {
         _putRoute.push_back(std::make_pair(std::regex(pattern), handler));
     }
-    void Post(const std::string& pattern, Handler &handler)
+    void Post(const std::string& pattern, const Handler &handler)
     {
         _postRoute.push_back(std::make_pair(std::regex(pattern), handler));
     }
-    void Delete(const std::string& pattern, Handler &handler)
+    void Delete(const std::string& pattern, const Handler &handler)
     {
         _deleteRoute.push_back(std::make_pair(std::regex(pattern), handler));
     }
